@@ -32,14 +32,15 @@ param(
 
 $ErrorActionPreference = "Stop"
 $raiz = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'task-security.ps1')
 # O pacote fica em src\ e nao e instalado no ambiente, entao "python -m
 # print_monitor" so resolve com src\ como diretorio de trabalho. E o mesmo
 # diretorio que as tarefas agendadas usam.
 $src = Join-Path $raiz "src"
 Set-Location $src
 
-# As tarefas rodam como SYSTEM, para funcionarem sem ninguem logado no servidor.
-# Registrar assim exige elevacao; sem esta checagem o script so descobriria isso
+# O Agendador exige elevacao para registrar tarefas com uma conta de servico.
+# Sem esta checagem o script so descobriria isso
 # no fim, com um "Acesso negado" cru depois de ja ter preparado o ambiente.
 $identidade = [Security.Principal.WindowsIdentity]::GetCurrent()
 $ehAdmin = (New-Object Security.Principal.WindowsPrincipal $identidade).IsInRole(
@@ -60,12 +61,14 @@ Write-Host ""
 
 # --- 1. Ambiente Python --------------------------------------------------
 $python = Join-Path $raiz ".venv\Scripts\python.exe"
+Assert-PrintMonitorCodeAcl @($raiz, $src, (Join-Path $src 'print_monitor'))
 if (-not (Test-Path $python)) {
     Write-Host "Criando ambiente virtual..."
     $base = Get-Command python.exe -ErrorAction SilentlyContinue
     if (-not $base) { throw "Python nao encontrado no servidor. Instale o Python 3.11+ e rode de novo." }
     & $base.Source -m venv (Join-Path $raiz ".venv")
 }
+Assert-PrintMonitorCodeAcl @((Join-Path $raiz '.venv'), (Split-Path -Parent $python), $python)
 Write-Host "Instalando/atualizando dependencias do painel..."
 & $python -m pip install --disable-pip-version-check -q --upgrade pip flask
 if ($LASTEXITCODE -ne 0) { throw "Falha ao instalar as dependencias." }
@@ -95,6 +98,8 @@ Write-Host ""
 # pythonw evita abrir uma janela de console no servidor todo dia.
 $pythonw = Join-Path $raiz ".venv\Scripts\pythonw.exe"
 $executavel = if (Test-Path $pythonw) { $pythonw } else { $python }
+Assert-PrintMonitorCodeAcl @($executavel)
+$principal = New-PrintMonitorTaskPrincipal
 
 $acaoColeta = New-ScheduledTaskAction -Execute $executavel `
     -Argument "-m print_monitor collect --all" -WorkingDirectory $src
@@ -103,14 +108,11 @@ $gatilhoColeta = New-ScheduledTaskTrigger -Daily -At $Horario
 # acontece assim que ele voltar, em vez de perder o dia.
 $config = New-ScheduledTaskSettingsSet -StartWhenAvailable -DontStopOnIdleEnd `
     -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
-# Sem -User, o principal fica com LogonType Interactive e a tarefa so dispara
-# com aquele usuario logado -- num servidor, onde ninguem fica logado, a coleta
-# simplesmente nunca rodaria. Como SYSTEM: o trabalho e todo local (SQLite e
-# SNMP na LAN), nao depende de compartilhamento de rede.
+Stop-ScheduledTask -TaskName "PrintMonitor-Coleta" -ErrorAction SilentlyContinue
 Register-ScheduledTask -TaskName "PrintMonitor-Coleta" -Action $acaoColeta `
-    -Trigger $gatilhoColeta -Settings $config -User "SYSTEM" -RunLevel Highest `
+    -Trigger $gatilhoColeta -Settings $config -Principal $principal `
     -Description "Coleta diaria dos contadores das impressoras." -Force | Out-Null
-Write-Host "Tarefa PrintMonitor-Coleta registrada para as $Horario (como SYSTEM)."
+Write-Host "Tarefa PrintMonitor-Coleta registrada para as $Horario (LocalService)."
 
 # --- 4. Painel -----------------------------------------------------------
 if (-not $SemPainel) {
@@ -122,13 +124,16 @@ if (-not $SemPainel) {
     $configPainel = New-ScheduledTaskSettingsSet -StartWhenAvailable -DontStopOnIdleEnd `
         -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 5)
     Register-ScheduledTask -TaskName "PrintMonitor-Painel" -Action $acaoPainel `
-        -Trigger $gatilhoPainel -Settings $configPainel -RunLevel Highest -User "SYSTEM" `
+        -Trigger $gatilhoPainel -Settings $configPainel -Principal $principal `
         -Description "Painel local do print-monitor (somente localhost)." -Force | Out-Null
 
     # Reinicia para o painel passar a servir a versao recem-publicada.
     Stop-ScheduledTask -TaskName "PrintMonitor-Painel" -ErrorAction SilentlyContinue
     Start-ScheduledTask -TaskName "PrintMonitor-Painel"
     Write-Host "Tarefa PrintMonitor-Painel registrada e iniciada na porta $Porta."
+} elseif (Get-ScheduledTask -TaskName "PrintMonitor-Painel" -ErrorAction SilentlyContinue) {
+    Stop-ScheduledTask -TaskName "PrintMonitor-Painel"
+    Disable-ScheduledTask -TaskName "PrintMonitor-Painel" | Out-Null
 }
 
 # --- 5. Conferencia ------------------------------------------------------
