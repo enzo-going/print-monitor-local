@@ -49,6 +49,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'task-security.ps1')
 
 if ($Remover) {
     try {
@@ -74,7 +75,7 @@ if (-not $ehAdmin) {
     throw @"
 Este script precisa ser executado como administrador.
 
-A coleta e registrada para rodar como SYSTEM, para funcionar mesmo sem ninguem
+A coleta e registrada para rodar como LocalService, para funcionar mesmo sem ninguem
 logado -- que e o ponto de uma coleta diaria. Isso exige elevacao.
 
 Abra o PowerShell com "Executar como administrador" e rode de novo:
@@ -141,17 +142,15 @@ $trigger = New-ScheduledTaskTrigger -Daily -At $Time
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -DontStopOnIdleEnd `
     -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
 
-# Sem -User, o principal fica com LogonType Interactive: a tarefa so dispara
-# enquanto aquele usuario estiver logado. Como a coleta e uma rotina de fundo --
-# e num servidor ninguem fica logado --, ela roda como SYSTEM. O trabalho e todo
-# local (SQLite e SNMP na LAN) e nao depende de compartilhamento de rede.
+Assert-PrintMonitorCodeAcl @($repoRoot, $workDir, (Split-Path -Parent $execute), $execute)
+$principal = New-PrintMonitorTaskPrincipal
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger `
-    -Settings $settings -User "SYSTEM" -RunLevel Highest `
+    -Settings $settings -Principal $principal `
     -Description "Coleta diaria de contadores das impressoras (print-monitor)." `
     -Force | Out-Null
 
 Write-Host ""
-Write-Host "Tarefa registrada (roda como SYSTEM, mesmo sem ninguem logado)."
+Write-Host "Tarefa registrada (roda como LocalService, mesmo sem ninguem logado)."
 Write-Host "Para conferir:                     Get-ScheduledTask -TaskName '$TaskName'"
 Write-Host "Para testar agora:                 Start-ScheduledTask -TaskName '$TaskName'"
 Write-Host "Para remover:                      .\scripts\agendar-coleta.ps1 -Remover"

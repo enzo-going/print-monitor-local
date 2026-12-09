@@ -1,5 +1,12 @@
 # Publicação em um servidor Windows
 
+As tarefas agendadas usam `LocalService` com execução limitada. Conceda a essa
+conta somente leitura e execução para o código e o executável, leitura do `.env`
+se houver, e permissão de modificação apenas para a pasta do banco SQLite. Para
+uma instalação existente, verifique essas permissões antes de registrar as tarefas
+novamente. O instalador confere permissões amplas de gravação nos caminhos de código
+e executável antes de agendar a execução.
+
 A ferramenta costuma ficar em um servidor, não na estação: é a máquina que fica
 ligada, e a coleta diária é o que faz o histórico existir. Esta nota descreve o
 procedimento de publicar uma versão nova sem perder o que já foi coletado.
