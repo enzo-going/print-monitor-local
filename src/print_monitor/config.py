@@ -96,8 +96,10 @@ def load_config() -> Config:
     if backend not in {"mock", "snmp"}:
         raise ValueError(f"PRINT_MONITOR_BACKEND deve ser 'mock' ou 'snmp'; recebido {backend!r}.")
     snmp_version = os.environ.get("SNMP_VERSION", "2c").strip().lower()
-    if snmp_version not in {"1", "2c"}:
-        raise ValueError(f"SNMP_VERSION deve ser '1' ou '2c'; recebido {snmp_version!r}.")
+    if snmp_version not in {"1", "2c", "3"}:
+        raise ValueError("SNMP_VERSION deve ser '1', '2c' ou '3'.")
+    if snmp_version == "3":
+        snmp_v3_credentials()
 
     return Config(
         db_path=db_path,
@@ -111,3 +113,15 @@ def load_config() -> Config:
         ),
         snmp_version=snmp_version,
     )
+
+
+def snmp_v3_credentials() -> tuple[str, str, str]:
+    """Lê as credenciais authPriv sem incluí-las em mensagens de erro."""
+    username = os.environ.get("SNMP_V3_USER", "").strip()
+    auth_key = os.environ.get("SNMP_V3_AUTH_KEY", "")
+    privacy_key = os.environ.get("SNMP_V3_PRIV_KEY", "")
+    if not username or len(auth_key.encode()) < 8 or len(privacy_key.encode()) < 8:
+        raise ValueError("Configure o usuário SNMPv3 e duas senhas de pelo menos 8 bytes.")
+    if auth_key == privacy_key:
+        raise ValueError("Use senhas distintas para autenticação e privacidade SNMPv3.")
+    return username, auth_key, privacy_key

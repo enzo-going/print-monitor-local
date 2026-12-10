@@ -51,7 +51,7 @@ def test_environment_takes_precedence_over_env_file(tmp_path, monkeypatch):
     ("name", "value"),
     [
         ("PRINT_MONITOR_BACKEND", "outro"),
-        ("SNMP_VERSION", "3"),
+        ("SNMP_VERSION", "4"),
         ("SNMP_PORT", "70000"),
         ("SNMP_TIMEOUT", "zero"),
         ("PRINT_MONITOR_WORKERS", "0"),

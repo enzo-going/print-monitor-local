@@ -77,6 +77,7 @@ try {
         "--add-data", $staticData,
         "--hidden-import", "print_monitor.web",
         "--collect-all", "webview",
+        "--collect-all", "pysnmp",
         "--copy-metadata", "pywebview",
         "--exclude-module", "pytest",
         "--exclude-module", "numpy",

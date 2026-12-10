@@ -19,8 +19,9 @@ dependencies = []
 [project.optional-dependencies]
 # Dashboard local (Fase 2).
 dashboard = ["flask>=3.0"]
+snmpv3 = ["pysnmp>=7.1.35,<8", "cryptography>=46"]
 # Empacotamento Windows (Fase 5): dependencias completas do mini app.
-build = ["flask>=3.0", "pyinstaller>=6.0", "pywebview>=5.0"]
+build = ["flask>=3.0", "pyinstaller>=6.0", "pywebview>=5.0", "pysnmp>=7.1.35,<8", "cryptography>=46"]
 # Ferramentas de desenvolvimento e testes.
 dev = ["pytest>=8.0", "ruff>=0.16"]
 
