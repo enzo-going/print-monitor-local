@@ -1,4 +1,4 @@
-"""Coleta via SNMP (v1/v2c) implementada em Python puro.
+"""Coleta via SNMP, com compatibilidade v1/v2c e transporte authPriv para v3.
 
 Implementa o minimo necessario para um SNMP GET de um unico OID inteiro
 (tipicamente o contador total da impressora), com codificacao/decodificacao BER
@@ -334,6 +334,10 @@ def snmp_get_value(
     Levanta ``SNMPTimeout`` se nao houver resposta e ``SNMPError`` para demais
     falhas (erro do agente, OID nao suportado).
     """
+    if version == "3":
+        from .snmp_v3 import read_v3
+
+        return read_v3(host, oid, port, timeout, retries)
     request_id = random.randint(1, 0x7FFFFFFF)
     packet = build_get_request(community, oid, request_id, version)
 

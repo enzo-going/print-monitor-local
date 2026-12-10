@@ -267,3 +267,8 @@ ferramenta local: mantenha o host padrão `127.0.0.1` e não o exponha diretamen
 ## Licença
 
 Distribuído sob a licença [MIT](LICENSE).
+### SNMPv3 com autenticação e criptografia
+
+Instale com python -m pip install ".[snmpv3]" para habilitar o transporte. O pacote Windows compilado inclui essa dependência.
+
+Defina SNMP_VERSION=3, SNMP_V3_USER, SNMP_V3_AUTH_KEY e SNMP_V3_PRIV_KEY no ambiente ou no arquivo local protegido. Cadastre a mesma conta na impressora com authPriv, SHA-256 e AES-128. Use senhas distintas. Os modos SNMP 1 e 2c seguem disponíveis para equipamentos legados.
